@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}AI Prediction{% endblock %}
+{% block page_title %}AI Prediction{% endblock %}
+{% block page_sub %}WLS regression projecting 30-minute AQI{% endblock %}
+
+{% block content %}
+<div class="predict-grid">
+
+  <!-- ── LEFT: Prediction hero ── -->
+  <div>
+    <div class="neu-card pred-hero fade-up" id="pred-card">
+      <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">FUTURE PROJECTION</div>
+      <div class="pred-num" id="pred-num" style="color:var(--moderate);">--</div>
+      <div class="pred-aqi-lbl">AQI</div>
+      <div id="pred-badge" style="display:inline-block;padding:5px 16px;border-radius:50px;background:var(--moderate);color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:14px;">LOADING</div>
+      <div id="pred-sub" style="font-size:13px;font-weight:600;color:var(--muted);line-height:1.6;">Predicted AQI in 30m: --</div>
+      <div id="trend-badge" class="trend-badge trend-stable" style="margin-top:12px;">→ Stable</div>
+    </div>
+
+    <!-- Insight card -->
+    <div class="insight-card fade-up d2" style="margin-top:20px;">
+      <div class="insight-ico">🧠</div>
+      <div>
+        <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:6px;">Intelligent Synthesis</div>
+        <div id="algo-text" style="font-size:12px;color:var(--muted);line-height:1.7;">
+          WLS regression + GBR ensemble blended with exponential smoothing. 30-minute prediction horizon.
+        </div>
+      </div>
+    </div>
+
+    <!-- Re-run button -->
+    <button class="btn-rerun fade-up d3" onclick="reRun()" id="rerun-btn">
+      ↺ &nbsp; RE-RUN MODEL
+    </button>
+    <div id="last-run" style="text-align:center;font-size:11px;color:var(--muted);margin-top:8px;font-family:'JetBrains Mono',monospace;" class="fade-up d4">LAST UPDATED: just now</div>
+  </div>
+
+  <!-- ── RIGHT: Charts + Spatial ── -->
+  <div style="display:flex;flex-direction:column;gap:20px;">
+
+    <!-- Trend chart -->
+    <div class="chart-card fade-up d1">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;">30-Minute Trend</div>
+        <span style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--good);">● LIVE PROJECTION</span>
+      </div>
+      <div class="chart-bg">
+        <canvas id="trend-canvas" height="160" style="width:100%;display:block;"></canvas>
+      </div>
+      <div class="chart-labels"><span>NOW</span><span>+10M</span><span>+20M</span><span>+30M</span></div>
+    </div>
+
+    <!-- Spatial Intelligence -->
+    <div class="spatial-card fade-up d2">
+      <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:8px;position:relative;z-index:1;">Spatial Intelligence</div>
+      <div style="font-size:13px;line-height:1.7;opacity:0.88;position:relative;z-index:1;margin-bottom:10px;">
+        SmartAir maps your sensor data across ML dimensions to ensure predictions are hyper-local and model-accurate. Ensemble of Gradient Boosting + Random Forest + Ridge Polynomial.
+      </div>
+      <div class="meta-bar" id="model-meta">
+        <span>Training…</span>
+      </div>
+    </div>
+
+    <!-- Current vs Predicted comparison -->
+    <div class="neu-card fade-up d3" style="padding:22px;">
+      <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:16px;">Current vs Predicted</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="neu-inset" style="text-align:center;padding:20px 12px;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">CURRENT</div>
+          <div style="font-family:'Syne',sans-serif;font-size:36px;font-weight:800;" id="curr-aqi" style="color:var(--primary);">--</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">AQI Now</div>
+        </div>
+        <div class="neu-inset" style="text-align:center;padding:20px 12px;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">+30 MIN</div>
+          <div style="font-family:'Syne',sans-serif;font-size:36px;font-weight:800;" id="pred-aqi-2" style="color:var(--moderate);">--</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">Predicted</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const TREND_THEMES = {
+  worsening: { cls:'trend-worse',  text:'↑ Worsening' },
+  improving: { cls:'trend-better', text:'↓ Improving' },
+  stable:    { cls:'trend-stable', text:'→ Stable'    },
+};
+const AQI_COLORS = {
+  Good:['#f59e0b','#fef3c7','#92400e'],
+  Moderate:['#f97316','#ffedd5','#9a3412'],
+  Sensitive:['#ef4444','#fee2e2','#7f1d1d'],
+  Unhealthy:['#dc2626','#fee2e2','#7f1d1d'],
+  'Very Unhealthy':['#7c3aed','#ede9fe','#4c1d95'],
+  Hazardous:['#7f1d1d','#fecaca','#450a0a'],
+};
+
+function drawTrend(history, pred) {
+  const canvas = document.getElementById('trend-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth;
+  const H = 160;
+  canvas.width = W * window.devicePixelRatio;
+  canvas.height = H * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  ctx.clearRect(0, 0, W, H);
+  if (!history || history.length < 2) return;
+
+  const all = [...history, pred];
+  const mn = Math.max(0, Math.min(...all) - 15);
+  const mx = Math.max(...all) + 15;
+  const pad = {l:30, r:16, t:10, b:10};
+  const w = W - pad.l - pad.r, h = H - pad.t - pad.b;
+
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const lineColor = isDark ? '#4ecdc4' : '#00695c';
+  const predColor = '#f59e0b';
+  const gridColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+  const textColor = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)';
+
+  const getX = i => pad.l + (i / (all.length - 1)) * w;
+  const getY = v => pad.t + h - ((v - mn) / (mx - mn)) * h;
+
+  // Grid
+  ctx.strokeStyle = gridColor; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (i / 4) * h;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillStyle = textColor; ctx.font = '10px JetBrains Mono,monospace';
+    ctx.fillText(Math.round(mx - (i/4)*(mx-mn)), 0, y + 3);
+  }
+
+  // Area fill
+  const grad = ctx.createLinearGradient(0, pad.t, 0, H);
+  grad.addColorStop(0, isDark ? 'rgba(78,205,196,0.18)' : 'rgba(0,105,92,0.16)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.beginPath();
+  ctx.moveTo(getX(0), getY(history[0]));
+  history.forEach((v, i) => { if (i > 0) ctx.lineTo(getX(i), getY(v)); });
+  ctx.lineTo(getX(history.length-1), H - pad.b);
+  ctx.lineTo(pad.l, H - pad.b);
+  ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+  // History line
+  ctx.beginPath();
+  ctx.moveTo(getX(0), getY(history[0]));
+  history.forEach((v, i) => { if (i > 0) ctx.lineTo(getX(i), getY(v)); });
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+
+  // Prediction dashed
+  const lastX = getX(history.length - 1), lastY = getY(history[history.length - 1]);
+  const predX = getX(all.length - 1),  predY  = getY(pred);
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(predX, predY);
+  ctx.strokeStyle = predColor; ctx.lineWidth = 2; ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dots
+  ctx.beginPath(); ctx.arc(predX, predY, 6, 0, Math.PI*2);
+  ctx.fillStyle = predColor; ctx.fill();
+  ctx.strokeStyle = isDark ? '#1a1f24' : '#e6ecef'; ctx.lineWidth = 2.5; ctx.stroke();
+
+  ctx.beginPath(); ctx.arc(lastX, lastY, 5, 0, Math.PI*2);
+  ctx.fillStyle = lineColor; ctx.fill();
+  ctx.strokeStyle = isDark ? '#1a1f24' : '#e6ecef'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function poll() {
+  fetch('/api/predict').then(r => r.json()).then(d => {
+    const label = d.label || 'Moderate';
+    const colors = AQI_COLORS[label] || AQI_COLORS['Moderate'];
+
+    document.getElementById('pred-num').textContent = Math.round(d.predicted_aqi);
+    document.getElementById('pred-num').style.color = colors[2];
+    document.getElementById('pred-badge').textContent = label.toUpperCase();
+    document.getElementById('pred-badge').style.background = colors[2];
+    document.getElementById('pred-sub').textContent = `Predicted AQI in 30m: ${Math.round(d.predicted_aqi)} (${label})`;
+    document.getElementById('curr-aqi').textContent = Math.round(d.current_aqi);
+    document.getElementById('pred-aqi-2').textContent = Math.round(d.predicted_aqi);
+    document.getElementById('pred-aqi-2').style.color = colors[2];
+
+    const trendInfo = TREND_THEMES[d.trend] || TREND_THEMES['stable'];
+    const tb = document.getElementById('trend-badge');
+    tb.textContent = trendInfo.text;
+    tb.className = 'trend-badge ' + trendInfo.cls;
+
+    document.getElementById('algo-text').textContent =
+      `Trend: ${trendInfo.text} | Current: ${Math.round(d.current_aqi)} AQI → Predicted: ${Math.round(d.predicted_aqi)} AQI | GBR+RF+Ridge ensemble, α=0.92, 450-step horizon.`;
+
+    drawTrend(d.history, d.predicted_aqi);
+    setTs(new Date().toISOString());
+  }).catch(() => {});
+
+  fetch('/api/data').then(r => r.json()).then(d => {
+    setConn(d.connected);
+  }).catch(() => {});
+
+  fetch('/api/model_meta').then(r => r.json()).then(m => {
+    if (m.mae !== undefined) {
+      document.getElementById('model-meta').innerHTML =
+        `Source: <span>${m.source}</span> &nbsp;|&nbsp; MAE: <span>${m.mae}</span> &nbsp;|&nbsp; R²: <span>${m.r2}</span> &nbsp;|&nbsp; Rows: <span>${m.rows}</span>`;
+    }
+  }).catch(() => {});
+}
+
+function reRun() {
+  const btn = document.getElementById('rerun-btn');
+  btn.innerHTML = '<span class="spin-anim">↺</span> &nbsp; Refreshing…';
+  btn.disabled = true;
+  setTimeout(() => {
+    poll();
+    btn.innerHTML = '↺ &nbsp; RE-RUN MODEL';
+    btn.disabled = false;
+    document.getElementById('last-run').textContent = 'LAST UPDATED: ' + new Date().toLocaleTimeString();
+  }, 1400);
+}
+
+poll();
+setInterval(poll, 4000);
+// Redraw on theme change
+document.addEventListener('click', e => {
+  if (e.target.closest('.theme-toggle')) setTimeout(poll, 300);
+});
+</script>
+{% endblock %}

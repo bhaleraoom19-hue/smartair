@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Daily Advice{% endblock %}
+{% block page_title %}Your Daily Advice{% endblock %}
+{% block page_sub %}Personalized insights based on current atmospheric conditions{% endblock %}
+
+{% block content %}
+
+<!-- Pro-tip bar -->
+<div class="protip fade-up" id="protip">
+  <span style="font-size:20px;">💡</span>
+  <span id="protip-text">Ventilation is key between 5 AM and 7 AM.</span>
+  <span style="margin-left:auto;color:var(--primary);font-weight:700;font-size:16px;">→</span>
+</div>
+
+<!-- Loading state -->
+<div id="loading-state" style="text-align:center;padding:60px 0;">
+  <div style="width:40px;height:40px;border-radius:50%;border:3px solid var(--bg2);border-top-color:var(--primary);animation:spin 0.8s linear infinite;margin:0 auto 16px;box-shadow:var(--neu-out);"></div>
+  <div style="font-size:13px;color:var(--muted);">Analyzing conditions…</div>
+</div>
+@keyframes spin { to { transform:rotate(360deg); } }
+
+<!-- Cards grid -->
+<div class="advice-grid" id="advice-grid" style="display:none;"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PRO_TIPS = [
+  "Ventilation is key between 5 AM and 7 AM.",
+  "Indoor plants reduce particulate matter by up to 20%.",
+  "MQ-135 spikes often precede visible haze by 15 minutes.",
+  "Keep humidity below 65% to inhibit mold growth.",
+  "Running an air purifier for 30 min refreshes a 20m² room.",
+  "AQI below 50 means it's safe to sleep with windows open.",
+  "Exercise early morning when AQI is typically at its lowest.",
+];
+
+let tipIdx = 0;
+function rotateTip() {
+  tipIdx = (tipIdx + 1) % PRO_TIPS.length;
+  const el = document.getElementById('protip-text');
+  el.style.opacity = 0;
+  setTimeout(() => { el.textContent = PRO_TIPS[tipIdx]; el.style.opacity = 1; }, 300);
+}
+document.getElementById('protip-text').style.transition = 'opacity 0.3s';
+setInterval(rotateTip, 8000);
+
+function buildCard(r, idx) {
+  return `
+  <div class="advice-card" style="background:${r.bg};animation-delay:${idx*0.06}s;">
+    <div class="ac-cat" style="color:${r.color};">
+      <div class="ac-cat-ico">${r.icon}</div>
+      ${r.category}
+    </div>
+    <div class="ac-title" style="color:${r.color};">${r.title}</div>
+    <div class="ac-body" style="color:${r.color};">${r.body}</div>
+    <div class="ac-actions">
+      <button class="ac-btn" style="background:${r.color};color:#fff;" onclick="void(0)">Check</button>
+      <button class="ac-dismiss" style="color:${r.color};" onclick="this.closest('.advice-card').style.transition='all 0.3s';this.closest('.advice-card').style.opacity='0';this.closest('.advice-card').style.transform='scale(0.97)';setTimeout(()=>this.closest('.advice-card').remove(),300);">
+        Dismiss ×
+      </button>
+    </div>
+  </div>`;
+}
+
+let lastRecs = [];
+function poll() {
+  fetch('/api/recommendations').then(r => r.json()).then(recs => {
+    const grid = document.getElementById('advice-grid');
+    const loading = document.getElementById('loading-state');
+    loading.style.display = 'none';
+    grid.style.display = 'grid';
+    // Only re-render if recs changed
+    const key = JSON.stringify(recs.map(r => r.title));
+    if (key !== JSON.stringify(lastRecs.map(r => r.title))) {
+      lastRecs = recs;
+      grid.innerHTML = recs.map((r, i) => buildCard(r, i)).join('');
+    }
+  }).catch(() => {});
+
+  fetch('/api/data').then(r => r.json()).then(d => {
+    setConn(d.connected);
+    setTs(d.last_ts);
+  }).catch(() => {});
+}
+
+poll();
+setInterval(poll, 8000);
+</script>
+{% endblock %}

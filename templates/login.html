@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+
+{% block full_page %}
+<div class="auth-wrap">
+  <!-- Theme toggle top-right -->
+  <div style="position:fixed;top:20px;right:24px;z-index:300;">
+    <button class="theme-toggle" onclick="toggleTheme()" style="width:auto;padding:8px 14px;border-radius:50px;gap:10px;">
+      <span id="theme-lbl">🌙 Dark</span>
+      <div class="tog-track"><div class="tog-thumb"></div></div>
+    </button>
+  </div>
+
+  <div class="auth-box">
+    <div class="auth-logo fade-up">
+      <div class="auth-logo-ico">🌬️</div>
+      <div class="auth-name">SmartAir</div>
+      <div class="auth-tagline">Aura Intelligence Platform</div>
+    </div>
+
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px;" class="fade-up d1">
+      Sign in to your account
+    </p>
+
+    <form method="POST" action="/login">
+      <div class="field fade-up d2">
+        <label class="field-lbl">Email</label>
+        <input class="neu-input" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+      </div>
+      <div class="field fade-up d3">
+        <label class="field-lbl">Password</label>
+        <input class="neu-input" type="password" name="password" placeholder="••••••••" required>
+      </div>
+      {% if error %}
+      <p class="err-msg fade-in">{{ error }}</p>
+      {% else %}
+      <p class="err-msg"></p>
+      {% endif %}
+      <div class="fade-up d4" style="margin-top:6px;">
+        <button class="btn-primary" type="submit">Sign In →</button>
+      </div>
+    </form>
+
+    <div class="divider fade-up d5">— or —</div>
+    <a href="/register" class="fade-up d5">
+      <button class="btn-secondary">Create Account</button>
+    </a>
+  </div>
+</div>
+{% endblock %}

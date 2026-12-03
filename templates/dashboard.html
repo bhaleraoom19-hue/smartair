@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Live Dashboard{% endblock %}
+{% block page_title %}Live Dashboard{% endblock %}
+{% block page_sub %}Real-time atmospheric monitoring{% endblock %}
+
+{% block content %}
+<div class="dash-grid">
+
+  <!-- ── LEFT: AQI Card ── -->
+  <div class="neu-card aqi-card fade-up">
+    <!-- Connection badge -->
+    <div style="margin-bottom:16px;">
+      <span id="conn-badge" style="display:inline-flex;align-items:center;gap:7px;padding:7px 16px;border-radius:50px;background:var(--bg2);box-shadow:var(--neu-in);font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);">
+        <span id="conn-dot" style="width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block;"></span>
+        <span id="conn-text">CONNECTING…</span>
+      </span>
+    </div>
+
+    <!-- AQI Ring -->
+    <div class="aqi-ring-container">
+      <svg id="aqi-ring-svg" width="220" height="220" viewBox="0 0 220 220">
+        <defs>
+          <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00695c" id="grad-stop1"/>
+            <stop offset="100%" stop-color="#4ecdc4" id="grad-stop2"/>
+          </linearGradient>
+        </defs>
+        <!-- Shadow ring -->
+        <circle cx="112" cy="112" r="90" fill="none" stroke="var(--sd)" stroke-width="14" opacity="0.6"/>
+        <!-- Highlight ring -->
+        <circle cx="108" cy="108" r="90" fill="none" stroke="var(--sl)" stroke-width="11" opacity="0.9"/>
+        <!-- BG ring -->
+        <circle cx="110" cy="110" r="90" fill="none" stroke="var(--bg2)" stroke-width="12"/>
+        <!-- Progress ring -->
+        <circle id="aqi-progress" cx="110" cy="110" r="90" fill="none"
+          stroke="url(#ringGrad)" stroke-width="12"
+          stroke-linecap="round"
+          stroke-dasharray="565.49"
+          stroke-dashoffset="565.49"
+          transform="rotate(-90 110 110)"
+          style="transition:stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1);"/>
+      </svg>
+      <div class="aqi-center-text">
+        <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);">CURRENT AQI</div>
+        <div class="aqi-num" id="aqi-num" style="color:var(--primary);">--</div>
+        <div id="aqi-badge" class="aqi-badge" style="background:var(--primary);">LOADING</div>
+      </div>
+    </div>
+
+    <!-- Scale -->
+    <div class="scale-wrap" style="width:100%;">
+      <div class="scale-bar"><div class="scale-fill"></div></div>
+      <div class="scale-labels"><span>HEALTHY</span><span>MODERATE</span><span>HAZARDOUS</span></div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT ── -->
+  <div class="dash-right">
+
+    <!-- Sensor Grid -->
+    <div class="sensor-grid fade-up d2">
+      <div class="sensor-card">
+        <div class="s-icon-wrap" style="background:rgba(0,105,92,0.08);">☁️</div>
+        <div class="s-lbl">MQ-2</div>
+        <div class="s-val" id="mq2-val" style="color:var(--primary);">--</div>
+        <div class="s-sub">Smoke & Gas</div>
+      </div>
+      <div class="sensor-card">
+        <div class="s-icon-wrap" style="background:rgba(78,205,196,0.10);">〜</div>
+        <div class="s-lbl">MQ-135</div>
+        <div class="s-val" id="mq135-val" style="color:var(--accent);">--</div>
+        <div class="s-sub">Air Quality</div>
+      </div>
+      <div class="sensor-card">
+        <div class="s-icon-wrap" style="background:rgba(245,158,11,0.10);">🌡️</div>
+        <div class="s-lbl">Temperature</div>
+        <div class="s-val" id="temp-val" style="color:#92400e;">--<span class="s-unit">°C</span></div>
+        <div class="s-sub">Room Temp</div>
+      </div>
+      <div class="sensor-card">
+        <div class="s-icon-wrap" style="background:rgba(99,102,241,0.09);">💧</div>
+        <div class="s-lbl">Humidity</div>
+        <div class="s-val" id="hum-val" style="color:#4338ca;">--<span class="s-unit">%</span></div>
+        <div class="s-sub">Relative</div>
+      </div>
+      <div class="sensor-card">
+        <div class="s-icon-wrap" style="background:rgba(16,185,129,0.09);">🌐</div>
+        <div class="s-lbl">Pressure</div>
+        <div class="s-val" id="pres-val" style="color:#065f46;">--<span class="s-unit">hPa</span></div>
+        <div class="s-sub">Atmospheric</div>
+      </div>
+    </div>
+
+    <!-- Recommendations preview card -->
+    <div class="recs-card fade-up d3">
+      <h3>CURRENT RECOMMENDATIONS</h3>
+      <p id="recs-preview-text">Analyzing atmospheric conditions…</p>
+      <a href="/advice" class="btn-view-detail">VIEW DETAILS →</a>
+    </div>
+
+    <!-- Mini history chart -->
+    <div class="neu-card fade-up d4" style="padding:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;">AQI History</div>
+        <span style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--good);">● LIVE</span>
+      </div>
+      <div class="neu-inset" style="padding:12px;">
+        <canvas id="hist-chart" height="80" style="width:100%;display:block;"></canvas>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const AQI_THEME = {
+  Good:          {color:'#10b981', badge:'#059669'},
+  Moderate:      {color:'#f59e0b', badge:'#d97706'},
+  Sensitive:     {color:'#f97316', badge:'#ea580c'},
+  Unhealthy:     {color:'#ef4444', badge:'#dc2626'},
+  'Very Unhealthy':{color:'#7c3aed', badge:'#6d28d9'},
+  Hazardous:     {color:'#7f1d1d', badge:'#7f1d1d'},
+};
+
+function updateRing(aqi, label) {
+  const circ = 2 * Math.PI * 90;
+  const frac = Math.min(aqi / 500, 1);
+  const prog = document.getElementById('aqi-progress');
+  prog.style.strokeDashoffset = circ * (1 - frac);
+
+  const theme = AQI_THEME[label] || AQI_THEME['Good'];
+  prog.setAttribute('stroke', theme.color);
+  document.getElementById('grad-stop1').setAttribute('stop-color', theme.badge);
+  document.getElementById('grad-stop2').setAttribute('stop-color', theme.color);
+  document.getElementById('aqi-num').textContent = Math.round(aqi);
+  document.getElementById('aqi-num').style.color = theme.color;
+  document.getElementById('aqi-badge').textContent = label.toUpperCase();
+  document.getElementById('aqi-badge').style.background = theme.badge;
+}
+
+function drawHist(history) {
+  const canvas = document.getElementById('hist-chart');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 80 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth, H = 80;
+  ctx.clearRect(0, 0, W, H);
+  if (!history || history.length < 2) return;
+
+  const mn = Math.max(0, Math.min(...history) - 10);
+  const mx = Math.max(...history, 1) + 10;
+  const getX = i => (i / (history.length - 1)) * W;
+  const getY = v => H - 4 - ((v - mn) / (mx - mn)) * (H - 8);
+
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const lineColor = isDark ? '#4ecdc4' : '#00695c';
+  const fillColor = isDark ? 'rgba(78,205,196,0.12)' : 'rgba(0,105,92,0.10)';
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, isDark ? 'rgba(78,205,196,0.20)' : 'rgba(0,105,92,0.18)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(getX(0), getY(history[0]));
+  history.forEach((v, i) => { if (i > 0) ctx.lineTo(getX(i), getY(v)); });
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(getX(0), getY(history[0]));
+  history.forEach((v, i) => { if (i > 0) ctx.lineTo(getX(i), getY(v)); });
+  ctx.strokeStyle = lineColor; ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round'; ctx.stroke();
+}
+
+function fmtUptime(s) {
+  if (!s) return '';
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function poll() {
+  fetch('/api/data').then(r => r.json()).then(d => {
+    document.getElementById('mq2-val').innerHTML   = d.mq2   + '<span class="s-unit"> raw</span>';
+    document.getElementById('mq135-val').innerHTML = d.mq135 + '<span class="s-unit"> raw</span>';
+    document.getElementById('temp-val').innerHTML  = d.temperature + '<span class="s-unit">°C</span>';
+    document.getElementById('hum-val').innerHTML   = d.humidity    + '<span class="s-unit">%</span>';
+    if (d.pressure > 0)
+      document.getElementById('pres-val').innerHTML = d.pressure + '<span class="s-unit">hPa</span>';
+    updateRing(d.aqi, d.aqi_label);
+    drawHist(d.history);
+    // Connection badge
+    const dot  = document.getElementById('conn-dot');
+    const ctxt = document.getElementById('conn-text');
+    if (d.connected) {
+      dot.style.background = 'var(--good)';
+      dot.style.animation  = 'pingDot 1.8s infinite';
+      const up = d.esp_uptime ? ` • Up ${fmtUptime(d.esp_uptime)}` : '';
+      ctxt.textContent = 'ESP32-S3 CONNECTED' + up;
+    } else {
+      dot.style.background = 'var(--bad)';
+      dot.style.animation  = 'none';
+      ctxt.textContent = 'DEMO MODE (ESP32 offline)';
+    }
+  }).catch(() => {});
+
+  fetch('/api/recommendations').then(r => r.json()).then(recs => {
+    if (recs.length > 0) {
+      document.getElementById('recs-preview-text').textContent = recs[0].title + '. ' + recs[0].body;
+    }
+  }).catch(() => {});
+}
+
+poll();
+setInterval(poll, 4000);
+</script>
+{% endblock %}

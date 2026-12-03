@@ -1,0 +1,22 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# macOS system files
+.DS_Store
+
+# Environment & secrets
+.env
+.env.*
+
+# Personal user accounts (auto-created at runtime)
+data/users.json
+
+# Stray IDE/shell artifacts
+{templates,static/
