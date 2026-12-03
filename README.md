@@ -42,6 +42,14 @@ smartair/
 
 ---
 
+## 📸 Hardware & System Flow
+
+![Hardware Prototype](docs/hardware_prototype.png)
+
+![System Flowchart](docs/system_flowchart.png)
+
+---
+
 ## 🤖 ML Model — Smart Training Logic
 
 | Run | Training Data | Behavior |
@@ -55,6 +63,11 @@ The model ensemble includes:
 - **Ridge Polynomial Regression** (15% weight)
 
 Features: MQ2, MQ135, Temperature, Humidity, rolling averages, AQI lags, time encoding.
+
+**Latest Verified Metrics** (`models/model_meta.json`):
+- **MAE:** `1.10`
+- **R² Score:** `0.999`
+- **Training Rows:** `106` real sensor readings
 
 ---
 
